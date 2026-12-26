@@ -207,7 +207,8 @@ body.cav-com-menu .abas-leitor{display:flex}
               <div class="field" style="flex:1 1 100px;max-width:150px"><label for="inPin">PIN</label><input id="inPin" placeholder="000000" inputmode="numeric" maxlength="6" autocomplete="off"></div>
               <button class="btn" id="btConectar" style="align-self:flex-end">Conectar</button>
             </div>
-            <p class="dica">O endereço e o PIN aparecem no computador em <b>Correção → Leitor de cartões</b>. Celular e computador no mesmo Wi-Fi.</p>
+            <p class="dica">O endereço e o PIN aparecem no computador em <b>Correção → Leitor de cartões → Usar no celular</b>. Celular e computador no mesmo Wi-Fi.</p>
+            <div id="diag"></div>
           </div>
           <div class="linha" style="margin-top:14px" id="linhaPacote">
             <button class="btn sec" id="btPacote">⬇ Baixar provas para usar sem rede</button>
@@ -252,13 +253,18 @@ body.cav-com-menu .abas-leitor{display:flex}
   var estado = { servidor: MESMO_SERVIDOR ? '' : LS.get('servidor', ''), pin: LS.get('pin', ''), online: false, local: false,
                  pacote: LS.get('pacote', null), hist: LS.get('hist', []), atual: null, sel: -1 };
 
-  function base() {
-    if (MESMO_SERVIDOR) return '';
-    var s = (estado.servidor || '').trim();
+  function normalizar(s, porta) {
+    s = (s || '').trim().replace(/\s+/g, '').replace(/,/g, '.');
     if (!s) return null;
     if (!/^https?:\/\//.test(s)) s = 'http://' + s;
-    if (!/:\d+/.test(s.replace(/^https?:\/\//, ''))) s += ':5000';
-    return s.replace(/\/+$/, '');
+    s = s.replace(/\/leitor\/?.*$/, '').replace(/\/+$/, '');
+    if (!/:\d+$/.test(s.replace(/^https?:\/\//, ''))) s += ':' + (porta || '5000');
+    return s;
+  }
+  function base() {
+    if (MESMO_SERVIDOR) return '';
+    if (estado.baseOk) return estado.baseOk;
+    return normalizar(estado.servidor);
   }
   function api(caminho, opt) {
     var b = base();
@@ -278,26 +284,63 @@ body.cav-com-menu .abas-leitor{display:flex}
     var p = estado.pacote;
     $('infoPacote').textContent = p ? ('Provas guardadas no aparelho: ' + Object.keys(p.cartoes || {}).length + ' cartões (' + p.gerado_em + ').') : 'Nenhuma prova guardada no aparelho.';
   }
+  // tenta o endereço digitado; sem porta, tenta 5000 e 5001. Mostra o motivo exato quando falha.
+  function testarEndereco(url) {
+    var ctrl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctrl) ctrl.abort(); }, 4000);
+    return fetch(url + '/api/omr/ping', { signal: ctrl ? ctrl.signal : undefined }).then(function (r) { clearTimeout(t); return r.json(); })
+      .then(function (j) { return j && j.ok ? { ok: true, url: url } : { ok: false, url: url, motivo: 'respondeu, mas não é a Central de Avaliações' }; })
+      .catch(function (e) { clearTimeout(t); return { ok: false, url: url, motivo: (e && e.name === 'AbortError') ? 'tempo esgotado (o computador não respondeu)' : 'conexão recusada ou bloqueada' }; });
+  }
+  function descobrir() {
+    var s = (estado.servidor || '').trim();
+    if (!s) return Promise.resolve(null);
+    var temPorta = /:\d+/.test(s.replace(/^https?:\/\//, '').replace(/\/.*$/, ''));
+    var tentativas = temPorta ? [normalizar(s)] : [normalizar(s, '5000'), normalizar(s, '5001')];
+    var resultados = [];
+    return tentativas.reduce(function (p, url) {
+      return p.then(function (achou) { if (achou) return achou; return testarEndereco(url).then(function (r) { resultados.push(r); return r.ok ? r.url : null; }); });
+    }, Promise.resolve(null)).then(function (url) { estado.ultimasTentativas = resultados; return url; });
+  }
+  function mostrarDiagnostico() {
+    var box = $('diag'); if (!box) return;
+    var t = estado.ultimasTentativas || [];
+    if (!t.length || estado.online) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div class="aviso erro"><b>O celular não conseguiu falar com o computador.</b><br>' + t.map(function (r) { return esc(r.url) + ' → ' + esc(r.motivo || 'ok'); }).join('<br>') + '</div>' +
+      '<ol class="passos"><li>Celular e computador no <b>mesmo Wi-Fi</b> (rede de visitantes às vezes bloqueia aparelhos entre si).</li>' +
+      '<li>No computador, o sistema aberto pelo <b>INICIAR_SISTEMA.bat</b> desta versão.</li>' +
+      '<li>Rode uma vez o <b>LIBERAR_CELULAR_NO_FIREWALL.bat</b> (botão direito → Executar como administrador).</li>' +
+      '<li>Confira o endereço na tela do computador (Leitor de cartões → Usar no celular). A pasta de teste usa a porta <b>5001</b>.</li>' +
+      '<li>Teste no navegador do celular: <a href="' + esc((t[0] || {}).url || '') + '/api/omr/ping" target="_blank">abrir ' + esc((t[0] || {}).url || '') + '/api/omr/ping</a>. Se não abrir, o problema é a rede/firewall, não o app.</li></ol>';
+  }
   function verificar() {
+    if (!MESMO_SERVIDOR && !estado.baseOk && estado.servidor) {
+      return descobrir().then(function (url) {
+        if (!url) { estado.online = false; chip(estado.pacote ? 'Sem rede · usando provas guardadas' : 'Sem conexão com o PC', estado.pacote ? 'off' : 'erro'); mostrarDiagnostico(); return; }
+        estado.baseOk = url; return verificar();
+      });
+    }
     if (base() == null) { estado.online = false; chip(estado.pacote ? 'Sem rede · usando provas guardadas' : 'Não conectado', estado.pacote ? 'off' : 'erro'); return Promise.resolve(); }
     return api('/api/omr/info', { tempo: 3500 }).then(function (j) {
-      if (j._status === 401) { estado.online = false; chip('PIN incorreto', 'erro'); return; }
+      if (j._status === 401) { estado.online = false; chip('PIN incorreto', 'erro'); $('diag').innerHTML = '<div class="aviso erro"><b>PIN incorreto.</b> Confira o PIN na tela do computador (Leitor de cartões → Usar no celular).</div>'; return; }
       estado.online = !!j.ok; estado.local = !!j.pin;
       if (j.pin && MESMO_SERVIDOR) { $('linhaPacote').classList.add('oculto'); }
       chip(estado.online ? 'Conectado ao computador' : 'Sem conexão', estado.online ? 'ok' : 'erro');
+      mostrarDiagnostico();
       if (j.pin) {
         $('pcInfo').classList.remove('oculto');
-        $('pcInfo').innerHTML = '<h2 class="section-title">Usar o celular como leitor</h2>No celular (mesmo Wi-Fi), abra o app <b>ELBS</b> ou o navegador em <b class="ip">http://' + j.ip + ':' + j.porta + '/leitor</b><br>e digite o PIN: <span class="pin">' + j.pin + '</span>' +
-          '<p class="dica">Se o celular não abrir, libere o Python no Firewall do Windows (rede privada). Pelo celular só o leitor fica acessível; o resto do sistema continua só neste computador.</p>';
+        $('pcInfo').innerHTML = '<h2 class="section-title">Usar o celular como leitor</h2>No celular (mesmo Wi-Fi), abra o app <b>ELBS</b> ou o navegador em <b class="ip">http://' + j.ip + ':' + j.porta + '/leitor</b><br>No app, em Conexão, digite o endereço <b class="ip">' + j.ip + ':' + j.porta + '</b> e o PIN: <span class="pin">' + j.pin + '</span>' +
+          ((j.ips || []).length > 1 ? '<p class="dica">Se não conectar, este computador tem outros endereços; tente: ' + j.ips.slice(1).map(function (x) { return '<b>' + x + ':' + j.porta + '</b>'; }).join(', ') + '</p>' : '') +
+          '<p class="dica">Se o celular não conectar, rode uma vez o <b>LIBERAR_CELULAR_NO_FIREWALL.bat</b> da pasta do sistema (botão direito → Executar como administrador). Pelo celular só o leitor fica acessível, com PIN.</p>';
       }
-    }).catch(function () { estado.online = false; chip(estado.pacote ? 'Sem rede · usando provas guardadas' : 'Sem conexão com o PC', estado.pacote ? 'off' : 'erro'); });
+    }).catch(function () { estado.online = false; estado.baseOk = null; chip(estado.pacote ? 'Sem rede · usando provas guardadas' : 'Sem conexão com o PC', estado.pacote ? 'off' : 'erro'); });
   }
   if (!MESMO_SERVIDOR) {
     $('cfgRemoto').classList.remove('oculto');
     $('inServidor').value = estado.servidor; $('inPin').value = estado.pin;
   }
   $('btConectar').onclick = function () {
-    estado.servidor = $('inServidor').value.trim(); estado.pin = $('inPin').value.trim();
+    estado.servidor = $('inServidor').value.trim(); estado.pin = $('inPin').value.trim(); estado.baseOk = null;
+    chip('Procurando o computador…', 'off');
     LS.set('servidor', estado.servidor); LS.set('pin', estado.pin);
     verificar().then(function () { if (estado.online) { baixarPacote(true); avisoRapido('Conectado ao computador.'); irPara('ler'); } });
   };
