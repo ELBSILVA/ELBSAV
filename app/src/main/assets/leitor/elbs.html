@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c2f52">
+<title>ELBS</title>
+<link rel="stylesheet" href="elbs.css">
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">ELBS</div><div>ELBS<small>Avaliações e cartões-resposta</small></div></div>
+    <nav>
+      <div class="nav-section">Visão geral</div>
+      <button class="nav-link active" data-view="inicio"><span class="nav-icon">🏠</span>Início</button>
+      <div class="nav-section">Avaliações</div>
+      <button class="nav-link" data-view="provas"><span class="nav-icon">📝</span>Provas</button>
+      <button class="nav-link" data-view="ler"><span class="nav-icon">📷</span>Ler cartões</button>
+      <button class="nav-link" data-view="historico"><span class="nav-icon">🗂️</span>Leituras <span class="contador oculto" id="ctPend"></span></button>
+      <div class="nav-section">Cadastros</div>
+      <button class="nav-link" data-view="turmas"><span class="nav-icon">👥</span>Turmas e alunos</button>
+      <div class="nav-section">Computador</div>
+      <button class="nav-link" data-view="sync"><span class="nav-icon">🔄</span>Sincronizar com o PC <span class="contador oculto" id="ctSync"></span></button>
+      <button class="nav-link" data-view="ajuda"><span class="nav-icon">❔</span>Como usar</button>
+    </nav>
+  </aside>
+  <div class="overlay-menu" id="overlayMenu"></div>
+  <div class="content">
+    <header class="topbar">
+      <div class="topbar-esq"><button class="menu-toggle" id="menuToggle" aria-label="Menu">☰</button><span class="topbar-title" id="tituloTopo">Início</span></div>
+      <span id="chip" class="badge">…</span>
+    </header>
+    <main class="main" id="main"></main>
+  </div>
+</div>
+
+<!-- câmera (tela cheia sobre o conteúdo) -->
+<section id="camBox" class="oculto" style="position:fixed;inset:0;z-index:45;border-radius:0;margin:0">
+  <video id="video" playsinline muted style="width:100%;height:100%;max-height:none;object-fit:cover"></video>
+  <canvas id="camOverlay"></canvas>
+  <button id="camFechar" class="btn sec" style="top:calc(12px + env(safe-area-inset-top))">✕ Fechar</button>
+  <div id="camStatus">Procurando o cartão…</div>
+</section>
+<input type="file" id="inFotos" accept="image/*" multiple class="oculto">
+
+<div class="modal oculto" id="modal"><div class="card"><h2 class="section-title" id="mdTitulo"></h2><div id="mdTexto" style="margin:0 0 14px"></div><div class="linha" style="justify-content:flex-end"><button class="btn sec" id="mdNao">Cancelar</button><button class="btn" id="mdSim">OK</button></div></div></div>
+
+<script src="omr.js"></script>
+<script src="cartao.js"></script>
+<script src="elbs.js"></script>
+</body>
+</html>

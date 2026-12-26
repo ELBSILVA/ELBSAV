@@ -31,3 +31,12 @@ imprimir e para ler. Aceita A–E, A–D, A–C (TEA), Verdadeiro/Falso e Sim/N�
 - A tela do app é a mesma do leitor web: `app/src/main/assets/leitor/leitor.html` e `omr.js`
   (cópias de `GERAR PROVAS/leitor/`). Ao mudar o leitor na Central, copie os dois arquivos para cá.
 - Cada `push` na branch `main` compila o APK pelo GitHub Actions e publica uma Release.
+
+
+## Versão 1.1.0 — app completo (funciona sem o computador)
+
+- Turmas e alunos: cadastrar, colar lista, retirar/reativar.
+- Provas: montar por partes (A–E, V/F, Sim/Não, discursivas), gabarito, cartões com nome e cartão em branco, imprimir/PDF (1, 2 ou 4 por folha).
+- Correção: câmera, fotos da galeria ou à mão (discursivas ✓/✗); resultados, acertos por questão e planilha CSV.
+- Sincronizar com a Central de Avaliações (mesmo Wi-Fi, PIN): envia turmas, alunos, provas e notas; recebe tudo do computador.
+- Backup/restauração em arquivo (Downloads/ELBS).

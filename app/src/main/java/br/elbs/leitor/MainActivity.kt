@@ -19,6 +19,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -37,6 +39,11 @@ import java.io.File
 class MainActivity : ComponentActivity() {
 
     private lateinit var web: WebView
+    private val carregadorAssets by lazy {
+        WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+    }
     private var pedidoCamera: PermissionRequest? = null
     private var retornoArquivos: ValueCallback<Array<Uri>>? = null
     private var fotoCamera: Uri? = null
@@ -75,9 +82,7 @@ class MainActivity : ComponentActivity() {
         web = WebView(this)
         setContentView(web)
 
-        val assets = WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
-            .build()
+        val assets = carregadorAssets
 
         web.settings.apply {
             javaScriptEnabled = true
@@ -161,7 +166,7 @@ class MainActivity : ComponentActivity() {
         }
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
-        else web.loadUrl("https://appassets.androidplatform.net/assets/leitor/leitor.html")
+        else web.loadUrl("https://appassets.androidplatform.net/assets/leitor/elbs.html")
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -170,7 +175,31 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Funções que a página chama: window.AndroidLeitor.salvarArquivo(nome, conteudo). */
+    private var webImpressao: WebView? = null
+
     inner class Ponte {
+        /** Imprime (ou salva em PDF) a folha de cartões montada pelo app. */
+        @JavascriptInterface
+        fun imprimir(html: String, nome: String) {
+            runOnUiThread {
+                val w = WebView(this@MainActivity)
+                webImpressao = w
+                w.settings.allowFileAccess = false
+                w.webViewClient = object : WebViewClient() {
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                        carregadorAssets.shouldInterceptRequest(request.url)
+                    override fun onPageFinished(view: WebView, url: String?) {
+                        val pm = getSystemService(PRINT_SERVICE) as PrintManager
+                        val titulo = nome.ifBlank { "Cartões ELBS" }
+                        pm.print(titulo, view.createPrintDocumentAdapter(titulo),
+                            PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                                .setMinMargins(PrintAttributes.Margins.NO_MARGINS).build())
+                    }
+                }
+                w.loadDataWithBaseURL("https://appassets.androidplatform.net/assets/leitor/", html, "text/html", "utf-8", null)
+            }
+        }
+
         @JavascriptInterface
         fun salvarArquivo(nome: String, conteudo: String) {
             val seguro = nome.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "leituras.csv" }
@@ -192,12 +221,12 @@ class MainActivity : ComponentActivity() {
             }.isSuccess
             runOnUiThread {
                 Toast.makeText(this@MainActivity,
-                    if (ok) "Planilha salva em Downloads/ELBS/$seguro" else "Não consegui salvar a planilha.",
+                    if (ok) "Arquivo salvo em Downloads/ELBS/$seguro" else "Não consegui salvar o arquivo.",
                     Toast.LENGTH_LONG).show()
             }
         }
 
         @JavascriptInterface
-        fun versao(): String = "1.0.0"
+        fun versao(): String = "1.1.0"
     }
 }
