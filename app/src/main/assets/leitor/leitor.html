@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2742">
+<title>ELBS · Leitor de cartões</title>
+<style>
+:root{--blue:#0b3b68;--blue-2:#145c96;--blue-3:#eaf3fb;--green:#198754;--green-bg:#e8f5ee;--red:#c93c3c;--red-bg:#fdecec;--yellow:#a86b12;--yellow-bg:#fff7df;--gray:#64748b;--bg:#f5f7fb;--border:#dbe3ec;--text:#1f2937;--title:#16324a;--sidebar:#0c2f52;--shadow:0 8px 24px rgba(15,23,42,.08)}
+*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Inter,'Segoe UI',Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.45}
+a{text-decoration:none;color:inherit}button,input,select{font:inherit}h1,h2,h3{color:var(--title)}
+.app{min-height:100vh;display:grid;grid-template-columns:260px 1fr}
+.sidebar{background:var(--sidebar);color:#dfeaf5;padding:22px 16px;position:sticky;top:0;height:100vh;overflow:auto;padding-top:calc(22px + env(safe-area-inset-top))}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.2px;padding:0 8px 22px;border-bottom:1px solid rgba(255,255,255,.12);color:#fff}
+.brand-mark{width:42px;height:42px;border-radius:12px;background:#fff;display:grid;place-items:center;box-shadow:0 10px 28px rgba(0,0,0,.14);flex-shrink:0;color:var(--blue);font-weight:900;font-size:13px;letter-spacing:-.3px}
+.brand small{display:block;font-weight:500;color:#8fb3d2;font-size:12px}
+.nav-section{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:#8fb3d2;margin:18px 10px 8px}
+.nav-link{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:#dce8f3;font-size:14px;margin:3px 0;width:100%;background:none;border:0;cursor:pointer;text-align:left}
+.nav-link:hover,.nav-link.active{background:rgba(255,255,255,.11);color:#fff}
+.nav-link.active{font-weight:700;box-shadow:inset 3px 0 0 #f0b429}
+.nav-link .contador{margin-left:auto;background:#f0b429;color:#3d2a00;border-radius:999px;font-size:11px;font-weight:800;padding:1px 7px}
+.nav-icon{width:22px;text-align:center}
+.content{min-width:0}
+.topbar{height:70px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 28px;position:sticky;top:0;z-index:20}
+.topbar-esq{display:flex;align-items:center;gap:12px;min-width:0}
+.topbar-title{font-weight:800;color:var(--blue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu-toggle{display:none;background:none;border:1px solid var(--border);border-radius:10px;padding:7px 10px;cursor:pointer;font-size:18px;color:var(--text)}
+.main{padding:26px 28px 50px;max-width:1200px}
+.overlay-menu{display:none}
+.page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+.page-head h1{font-size:26px;margin:0 0 4px}.page-head p{margin:0;color:var(--gray);font-size:14px}
+.card{background:#fff;border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:var(--shadow);min-width:0;margin-bottom:16px}
+.section-title{font-size:17px;margin:0 0 12px}
+.btn{border:0;border-radius:10px;padding:10px 15px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;white-space:nowrap;background:var(--blue);color:#fff}
+.btn:hover:not(:disabled){background:#082f55}.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.sec{background:#fff;border:1px solid var(--border);color:#334155}.btn.sec:hover:not(:disabled){background:#f8fafc}
+.btn.ok{background:var(--green)}.btn.ok:hover:not(:disabled){background:#146c43}
+.badge{display:inline-flex;align-items:center;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap;background:#eef2f6;color:#64748b}
+.badge.ok{background:var(--green-bg);color:var(--green)}.badge.off{background:var(--yellow-bg);color:var(--yellow)}.badge.erro{background:var(--red-bg);color:var(--red)}
+.linha{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.field{display:flex;flex-direction:column;gap:7px;min-width:0}.field label{font-size:13px;font-weight:700;color:#334155}
+input,select{border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:14px;background:#fff;outline:none;min-width:0;color:var(--text)}
+input:focus,select:focus{border-color:#7bb3df;box-shadow:0 0 0 3px rgba(20,92,150,.1)}
+.dica{color:var(--gray);font-size:13px;margin:8px 0 0}
+.oculto{display:none!important}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.acao-grande{display:flex;align-items:center;gap:14px;text-align:left;padding:18px;border-radius:16px;border:1px solid var(--border);background:#fff;box-shadow:var(--shadow);cursor:pointer;width:100%}
+.acao-grande:hover{border-color:#b8cde0}
+.acao-grande .ico{width:48px;height:48px;border-radius:12px;background:var(--blue-3);color:var(--blue);display:grid;place-items:center;font-size:22px;flex-shrink:0}
+.acao-grande.prim .ico{background:var(--blue);color:#fff}
+.acao-grande b{display:block;color:var(--title);font-size:16px}.acao-grande span{color:var(--gray);font-size:13px}
+#camBox{position:relative;background:#000;border-radius:16px;overflow:hidden;margin-bottom:16px;box-shadow:var(--shadow)}
+#video{width:100%;display:block;max-height:74vh;object-fit:contain}
+#camOverlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#camStatus{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(12,47,82,.86);color:#fff;border-radius:12px;padding:10px 12px;font-weight:700;text-align:center}
+#camFechar{position:absolute;top:12px;right:12px}
+.revisao{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:18px;align-items:start}
+#retCanvas{width:auto;max-width:100%;max-height:78vh;border-radius:12px;border:1px solid var(--border);display:block;background:#fff;margin:0 auto}
+.aluno{font-size:19px;font-weight:800;margin:0;color:var(--title)}
+.meta{color:var(--gray);font-size:13px}
+.placar{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+.placar div{background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:10px;text-align:center}
+.placar b{display:block;font-size:22px;color:var(--title)}.placar small{color:var(--gray);font-size:11px;font-weight:700;text-transform:uppercase}
+.placar .nota{background:var(--blue);border-color:var(--blue)}.placar .nota b{color:#fff}.placar .nota small{color:#c9d7e8}
+.aviso{border-radius:12px;padding:10px 12px;font-weight:600;margin:8px 0;font-size:13.5px}
+.aviso.duv{background:var(--yellow-bg);color:#7a4c08}.aviso.erro{background:var(--red-bg);color:#8a2424}.aviso.ok{background:var(--green-bg);color:#14532d}.aviso.info{background:var(--blue-3);color:#163a63}
+.qs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px}
+.q{display:flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:10px;padding:6px 8px;background:#fff;cursor:pointer;user-select:none}
+.q .n{font:700 13px ui-monospace,Consolas,monospace;width:24px;color:var(--gray)}
+.q .m{font-weight:800;width:26px;text-align:center;border-radius:6px;padding:1px 0}
+.q .g{font-size:12px;color:var(--gray)}
+.q.acerto .m{background:var(--green-bg);color:var(--green)}.q.erro .m{background:var(--red-bg);color:var(--red)}
+.q.branco .m{background:#f1f5f9;color:#94a3b8}.q.duvida{border-color:#e6b450;background:var(--yellow-bg)}
+.q.anulada{opacity:.7}.q.sel{outline:3px solid var(--blue-2);outline-offset:1px}
+.q.manual .m::after{content:"✎";font-size:10px;margin-left:1px;vertical-align:top}
+.teclas{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.teclas .btn{padding:9px 13px;min-width:44px}
+.barraAcoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid #edf1f5}
+.barraAcoes .btn{flex:1;min-width:130px;padding:13px}
+.table-wrap{overflow:auto;border:1px solid var(--border);border-radius:14px;background:#fff}
+table{border-collapse:collapse;width:100%}
+th,td{padding:11px 14px;text-align:left;border-bottom:1px solid #edf1f5;font-size:13px;vertical-align:middle}
+th{background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+tbody tr:last-child td{border-bottom:0}
+.vazio{padding:28px;text-align:center;color:var(--gray)}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal .card{max-width:440px;width:100%;margin:0}
+kbd{font:700 11px ui-monospace,monospace;border:1px solid var(--border);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:#fff;color:var(--text)}
+.ip{font:800 17px ui-monospace,monospace;color:var(--blue-2);word-break:break-all}
+.pin{font:800 24px ui-monospace,monospace;letter-spacing:4px;color:var(--blue)}
+.passos{margin:10px 0 0;padding-left:20px;color:#334155}.passos li{margin:4px 0}
+/* dentro da Central de Avaliações, o menu do sistema substitui o deste leitor */
+body.cav-com-menu .app{display:block}
+body.cav-com-menu .sidebar,body.cav-com-menu .topbar,body.cav-com-menu .overlay-menu{display:none!important}
+body.cav-com-menu .main{padding-top:22px}
+.abas-leitor{display:none;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+body.cav-com-menu .abas-leitor{display:flex}
+.abas-leitor .btn.on{background:var(--blue-3);color:var(--blue);border-color:#b8cde0}
+@media(max-width:1050px){.app{grid-template-columns:220px 1fr}.revisao{grid-template-columns:1fr}}
+@media(max-width:780px){
+  .app{grid-template-columns:1fr}
+  .sidebar{position:fixed;left:0;top:0;width:270px;z-index:40;transform:translateX(-100%);transition:transform .2s}
+  .app.menu-aberto .sidebar{transform:none}
+  .app.menu-aberto .overlay-menu{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:30}
+  .menu-toggle{display:inline-block}
+  .topbar{height:62px;padding:0 14px;padding-top:env(safe-area-inset-top);height:calc(62px + env(safe-area-inset-top))}
+  .topbar-title{font-size:15px}
+  .main{padding:16px 14px 40px}
+  .page-head h1{font-size:21px}
+  .kpis{grid-template-columns:1fr}
+  .placar b{font-size:19px}
+  #retCanvas{max-height:46vh}
+  .barraAcoes{position:sticky;bottom:0;background:#fff;margin:14px -18px -18px;padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-radius:0 0 16px 16px}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">ELBS</div><div>ELBS<small>Leitor de cartões-resposta</small></div></div>
+    <nav>
+      <div class="nav-section">Correção</div>
+      <button class="nav-link active" data-view="ler"><span class="nav-icon">📷</span>Ler cartões</button>
+      <button class="nav-link" data-view="historico"><span class="nav-icon">🗂️</span>Leituras <span class="contador oculto" id="ctPend"></span></button>
+      <div class="nav-section">Configuração</div>
+      <button class="nav-link" data-view="conexao"><span class="nav-icon">🔗</span>Conexão com o computador</button>
+      <button class="nav-link" data-view="ajuda"><span class="nav-icon">❔</span>Como usar</button>
+    </nav>
+  </aside>
+  <div class="overlay-menu" id="overlayMenu"></div>
+  <div class="content">
+    <header class="topbar">
+      <div class="topbar-esq"><button class="menu-toggle" id="menuToggle" aria-label="Menu">☰</button><span class="topbar-title" id="tituloTopo">Ler cartões</span></div>
+      <span id="chip" class="badge">…</span>
+    </header>
+    <main class="main">
+      <div class="abas-leitor"><button class="btn sec on" data-view="ler">📷 Ler cartões</button><button class="btn sec" data-view="historico">🗂️ Leituras</button><button class="btn sec" data-view="conexao">📱 Usar no celular</button><button class="btn sec" data-view="ajuda">❔ Como usar</button></div>
+
+      <!-- ===== LER ===== -->
+      <section data-pagina="ler">
+        <div class="page-head" id="cabLer"><div><h1>Ler cartões</h1><p>Aponte a câmera para o cartão-resposta. A leitura é automática quando os 4 quadrados pretos aparecem.</p></div></div>
+        <div id="boxAcoes">
+          <div class="kpis">
+            <button class="acao-grande prim" id="btCamera"><span class="ico">📷</span><span><b>Câmera ao vivo</b><span>Lê sozinho e confere na hora</span></span></button>
+            <button class="acao-grande" id="btFotos"><span class="ico">🖼️</span><span><b>Ler fotos</b><span>Da galeria ou tirar foto agora</span></span></button>
+          </div>
+          <input type="file" id="inFotos" accept="image/*" multiple class="oculto">
+          <p class="dica" id="dicaCamera">Apoie o cartão numa mesa, com boa luz e sem sombra. Os <b>4 quadrados pretos</b> precisam aparecer inteiros.</p>
+        </div>
+        <section id="camBox" class="oculto">
+          <video id="video" playsinline muted></video>
+          <canvas id="camOverlay"></canvas>
+          <button id="camFechar" class="btn sec">✕ Fechar</button>
+          <div id="camStatus">Procurando o cartão…</div>
+        </section>
+        <section class="card oculto" id="boxRevisao">
+          <div class="revisao">
+            <div>
+              <canvas id="retCanvas"></canvas>
+              <p class="dica">Verde = acerto · vermelho = erro (contorno verde mostra a certa) · amarelo = dúvida.</p>
+            </div>
+            <div>
+              <p class="aluno" id="rvAluno">—</p>
+              <div class="meta" id="rvMeta"></div>
+              <div id="rvEscolhaAluno" class="field oculto" style="margin-top:10px">
+                <label for="selAluno">Aluno (Nº marcado no cartão)</label>
+                <select id="selAluno"></select>
+              </div>
+              <div class="placar">
+                <div class="nota"><b id="pNota">–</b><small>Nota</small></div>
+                <div><b id="pAc">–</b><small>Acertos</small></div>
+                <div><b id="pEr">–</b><small>Erros</small></div>
+                <div><b id="pBr">–</b><small>Em branco</small></div>
+              </div>
+              <div id="rvAvisos"></div>
+              <div class="qs" id="rvQs"></div>
+              <div class="teclas" id="teclas"></div>
+              <p class="dica">Toque numa questão para corrigir a leitura. Teclado: <kbd>A</kbd>–<kbd>E</kbd> (ou <kbd>V</kbd>/<kbd>F</kbd>, <kbd>S</kbd>/<kbd>N</kbd>) marca, <kbd>N</kbd> ou <kbd>Del</kbd> deixa em branco, <kbd>←</kbd><kbd>→</kbd> muda de questão, <kbd>Enter</kbd> ou <kbd>S</kbd> salva, <kbd>Esc</kbd> cancela.</p>
+            </div>
+          </div>
+          <div class="barraAcoes">
+            <button class="btn sec" id="btDescartar">✕ Cancelar</button>
+            <button class="btn sec" id="btDeNovo">↻ Ler de novo</button>
+            <button class="btn ok" id="btSalvar">✓ Salvar nota</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- ===== HISTÓRICO ===== -->
+      <section data-pagina="historico" class="oculto">
+        <div class="page-head"><div><h1>Leituras deste aparelho</h1><p>O que foi lido aqui. As pendentes são enviadas ao computador quando houver conexão.</p></div>
+          <div class="linha"><button class="btn" id="btEnviar">⇪ Enviar pendentes</button><button class="btn sec" id="btCsv">⬇ Planilha (CSV)</button><button class="btn sec" id="btLimpar">Limpar enviadas</button></div></div>
+        <div class="table-wrap">
+          <div id="histVazio" class="vazio">Nenhuma leitura ainda.</div>
+          <table id="tabHist" class="oculto"><thead><tr><th>Quando</th><th>Aluno</th><th>Prova</th><th>Nota</th><th>Situação</th></tr></thead><tbody></tbody></table>
+        </div>
+      </section>
+
+      <!-- ===== CONEXÃO ===== -->
+      <section data-pagina="conexao" class="oculto">
+        <div class="page-head"><div><h1>Conexão com o computador</h1><p>O celular lê os cartões e manda as notas para a Central de Avaliações pelo Wi-Fi da escola.</p></div></div>
+        <div class="card" id="boxConexao">
+          <div id="pcInfo" class="oculto"></div>
+          <div id="cfgRemoto" class="oculto">
+            <h2 class="section-title">Endereço e PIN</h2>
+            <div class="linha">
+              <div class="field" style="flex:2 1 220px"><label for="inServidor">Endereço do computador</label><input id="inServidor" placeholder="ex.: 192.168.0.10:5000" inputmode="url" autocomplete="off"></div>
+              <div class="field" style="flex:1 1 100px;max-width:150px"><label for="inPin">PIN</label><input id="inPin" placeholder="000000" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+              <button class="btn" id="btConectar" style="align-self:flex-end">Conectar</button>
+            </div>
+            <p class="dica">O endereço e o PIN aparecem no computador em <b>Correção → Leitor de cartões</b>. Celular e computador no mesmo Wi-Fi.</p>
+          </div>
+          <div class="linha" style="margin-top:14px" id="linhaPacote">
+            <button class="btn sec" id="btPacote">⬇ Baixar provas para usar sem rede</button>
+            <span class="dica" id="infoPacote" style="margin:0"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== AJUDA ===== -->
+      <section data-pagina="ajuda" class="oculto">
+        <div class="page-head"><div><h1>Como usar</h1><p>Rotina sugerida para cada avaliação.</p></div></div>
+        <div class="card"><h2 class="section-title">Antes da prova</h2><ol class="passos">
+          <li>Gere a prova na Central de Avaliações com o <b>cartão-resposta automático</b>. Cada cartão sai com o nome, o Nº e um código de leitura próprio.</li>
+          <li>Conecte o celular ao computador e toque em <b>Baixar provas para usar sem rede</b>.</li></ol></div>
+        <div class="card"><h2 class="section-title">Na correção</h2><ol class="passos">
+          <li>Abra <b>Ler cartões → Câmera ao vivo</b>, apoie o cartão na mesa com boa luz e aguarde.</li>
+          <li>Confira as questões em amarelo (dupla marcação ou marcação fraca) e toque em <b>Salvar nota</b>.</li>
+          <li>Sem Wi-Fi, as notas ficam guardadas. Depois toque em <b>Leituras → Enviar pendentes</b>.</li>
+          <li>As discursivas continuam sendo corrigidas no computador.</li></ol></div>
+        <div class="card"><h2 class="section-title">Se não ler</h2><ol class="passos">
+          <li>Evite sombra e reflexo; deixe o celular paralelo ao papel.</li>
+          <li>Não risque nem dobre os quadrados pretos e a faixa de código.</li>
+          <li>Provas com muitas questões: imprima 1 cartão por folha.</li></ol></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="modal oculto" id="modal"><div class="card"><h2 class="section-title" id="mdTitulo"></h2><p id="mdTexto" style="margin:0 0 14px"></p><div class="linha" style="justify-content:flex-end"><button class="btn sec" id="mdNao">Não</button><button class="btn" id="mdSim">Sim</button></div></div></div>
+
+<script src="omr.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var NO_APP = !!window.AndroidLeitor;                       // dentro do APK
+  var MESMO_SERVIDOR = /^https?:$/.test(location.protocol) && !NO_APP && location.pathname.indexOf('/leitor') === 0;
+  var LS = {
+    get: function (k, d) { try { var v = localStorage.getItem('omr_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('omr_' + k, JSON.stringify(v)); } catch (e) { } }
+  };
+  var estado = { servidor: MESMO_SERVIDOR ? '' : LS.get('servidor', ''), pin: LS.get('pin', ''), online: false, local: false,
+                 pacote: LS.get('pacote', null), hist: LS.get('hist', []), atual: null, sel: -1 };
+
+  function base() {
+    if (MESMO_SERVIDOR) return '';
+    var s = (estado.servidor || '').trim();
+    if (!s) return null;
+    if (!/^https?:\/\//.test(s)) s = 'http://' + s;
+    if (!/:\d+/.test(s.replace(/^https?:\/\//, ''))) s += ':5000';
+    return s.replace(/\/+$/, '');
+  }
+  function api(caminho, opt) {
+    var b = base();
+    if (b == null) return Promise.reject(new Error('sem servidor'));
+    opt = opt || {};
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, opt.tempo || 6000);
+    var h = { 'X-PIN': estado.pin || '' };
+    if (opt.corpo) h['Content-Type'] = 'application/json';
+    return fetch(b + caminho, { method: opt.corpo ? 'POST' : 'GET', headers: h, body: opt.corpo ? JSON.stringify(opt.corpo) : undefined, signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { clearTimeout(t); return r.json().then(function (j) { if (!r.ok && !j.erro) j.erro = 'Erro ' + r.status; j._status = r.status; return j; }); });
+  }
+
+  // ---------- conexão ----------
+  function chip(txt, cls) { var c = $('chip'); c.textContent = txt; c.className = 'badge ' + (cls || ''); }
+  function atualizarPacoteInfo() {
+    var p = estado.pacote;
+    $('infoPacote').textContent = p ? ('Provas guardadas no aparelho: ' + Object.keys(p.cartoes || {}).length + ' cartões (' + p.gerado_em + ').') : 'Nenhuma prova guardada no aparelho.';
+  }
+  function verificar() {
+    if (base() == null) { estado.online = false; chip(estado.pacote ? 'Sem rede · usando provas guardadas' : 'Não conectado', estado.pacote ? 'off' : 'erro'); return Promise.resolve(); }
+    return api('/api/omr/info', { tempo: 3500 }).then(function (j) {
+      if (j._status === 401) { estado.online = false; chip('PIN incorreto', 'erro'); return; }
+      estado.online = !!j.ok; estado.local = !!j.pin;
+      if (j.pin && MESMO_SERVIDOR) { $('linhaPacote').classList.add('oculto'); }
+      chip(estado.online ? 'Conectado ao computador' : 'Sem conexão', estado.online ? 'ok' : 'erro');
+      if (j.pin) {
+        $('pcInfo').classList.remove('oculto');
+        $('pcInfo').innerHTML = '<h2 class="section-title">Usar o celular como leitor</h2>No celular (mesmo Wi-Fi), abra o app <b>ELBS</b> ou o navegador em <b class="ip">http://' + j.ip + ':' + j.porta + '/leitor</b><br>e digite o PIN: <span class="pin">' + j.pin + '</span>' +
+          '<p class="dica">Se o celular não abrir, libere o Python no Firewall do Windows (rede privada). Pelo celular só o leitor fica acessível; o resto do sistema continua só neste computador.</p>';
+      }
+    }).catch(function () { estado.online = false; chip(estado.pacote ? 'Sem rede · usando provas guardadas' : 'Sem conexão com o PC', estado.pacote ? 'off' : 'erro'); });
+  }
+  if (!MESMO_SERVIDOR) {
+    $('cfgRemoto').classList.remove('oculto');
+    $('inServidor').value = estado.servidor; $('inPin').value = estado.pin;
+  }
+  $('btConectar').onclick = function () {
+    estado.servidor = $('inServidor').value.trim(); estado.pin = $('inPin').value.trim();
+    LS.set('servidor', estado.servidor); LS.set('pin', estado.pin);
+    verificar().then(function () { if (estado.online) { baixarPacote(true); avisoRapido('Conectado ao computador.'); irPara('ler'); } });
+  };
+  function baixarPacote(silencioso) {
+    return api('/api/omr/pacote', { tempo: 20000 }).then(function (j) {
+      if (!j.ok) throw new Error(j.erro || 'falhou');
+      estado.pacote = j; LS.set('pacote', j); atualizarPacoteInfo();
+      if (!silencioso) avisoRapido('Provas guardadas no aparelho. Você pode ler os cartões mesmo sem Wi-Fi.');
+    }).catch(function (e) { if (!silencioso) avisoRapido('Não consegui baixar: ' + e.message); });
+  }
+  $('btPacote').onclick = function () { baixarPacote(false); };
+
+  // ---------- dados do cartão ----------
+  function obterCartao(id) {
+    var doPacote = estado.pacote && estado.pacote.cartoes && estado.pacote.cartoes[String(id)];
+    if (!estado.online) return Promise.resolve(doPacote || { ok: false, erro: 'Cartão nº ' + id + ' não está entre as provas guardadas. Conecte ao computador.' });
+    return api('/api/omr/cartao/' + id, { tempo: 4000 }).then(function (j) {
+      if (j.ok && estado.pacote) { estado.pacote.cartoes[String(id)] = j; LS.set('pacote', estado.pacote); }
+      return j;
+    }).catch(function () { return doPacote || { ok: false, erro: 'Sem conexão e o cartão não está guardado no aparelho.' }; });
+  }
+
+  // ---------- processamento de uma imagem ----------
+  var fila = [];
+  function processar(fonte) {
+    var d = OMR.detectar(fonte, 1700);
+    if (!d.ok) return Promise.resolve({ ok: false, erro: d.erro });
+    return obterCartao(d.id).then(function (c) {
+      if (!c.ok) return { ok: false, erro: c.erro, id: d.id };
+      var lido = OMR.lerBolhas(d.cinza, d.H, c.layout);
+      return { ok: true, det: d, cartao: c, lido: lido };
+    });
+  }
+
+  function abrirRevisao(r) {
+    var c = r.cartao, it = r.lido.itens;
+    var respostas = {}, origem = {};
+    it.forEach(function (q) { respostas[q.numero] = q.tipo === 'unica' ? q.letra : (q.tipo === 'branco' ? '-' : ''); origem[q.numero] = q.tipo; });
+    estado.atual = { r: r, respostas: respostas, origem: origem, ajustes: [], versao: c.sem_nome ? null : c.versao };
+    estado.sel = -1;
+    $('rvAluno').textContent = c.sem_nome ? 'Aluno pelo Nº marcado' : (c.aluno || 'Cartão avulso');
+    $('rvMeta').textContent = [c.codigo, c.disciplina, c.turma ? 'Turma ' + c.turma : '', c.numero_chamada ? 'Nº ' + String(c.numero_chamada).padStart(2, '0') : '', 'cartão ' + c.id].filter(Boolean).join(' · ');
+    var esc = $('rvEscolhaAluno'), sel = $('selAluno');
+    if (c.sem_nome) {
+      esc.classList.remove('oculto'); sel.innerHTML = '<option value="">— escolha o aluno —</option>';
+      (c.alunos_turma || []).sort(function (a, b) { return (a.numero || 0) - (b.numero || 0); }).forEach(function (a) {
+        var o = document.createElement('option'); o.value = a.versao;
+        o.textContent = String(a.numero || '').padStart(2, '0') + ' — ' + a.aluno + ((c.ja_corrigidos || []).indexOf(a.versao) >= 0 ? '  (já corrigido)' : '');
+        sel.appendChild(o);
+      });
+      var achado = (c.alunos_turma || []).filter(function (a) { return Number(a.numero) === r.lido.numero; })[0];
+      sel.value = achado ? achado.versao : '';
+      estado.atual.versao = sel.value || null;
+    } else esc.classList.add('oculto');
+    desenhar(); $('boxRevisao').classList.remove('oculto'); $('boxAcoes').classList.add('oculto'); $('cabLer').classList.add('oculto');
+    $('camBox').classList.add('oculto'); irPara('ler'); window.scrollTo(0, 0);
+  }
+  $('selAluno').onchange = function () { if (estado.atual) { estado.atual.versao = this.value || null; desenhar(); } };
+
+  function resumo() {
+    var a = estado.atual, c = a.r.cartao, gab = c.gabarito || {}, anul = c.anuladas || [];
+    var ac = 0, er = 0, br = 0, an = 0, duv = [];
+    a.r.lido.itens.forEach(function (q) {
+      var m = a.respostas[q.numero], g = gab[String(q.numero)];
+      if (anul.indexOf(q.numero) >= 0) { an++; return; }
+      if (m === '') { duv.push(q.numero); return; }
+      if (m === '-') br++; else if (g && m === g) ac++; else er++;
+    });
+    return { ac: ac, er: er, br: br, an: an, duv: duv, nota: ac + an };
+  }
+
+  function desenhar() {
+    var a = estado.atual, r = a.r, c = r.cartao, gab = c.gabarito || {}, anul = c.anuladas || [];
+    var cv = OMR.retificar(r.det.cinza, r.det.H, 430), ctx = cv.getContext('2d'), G = OMR.geometria;
+    var sx = cv.width / G.W, sy = cv.height / G.H, lay = c.layout;
+    function ponto(u, v) { return [(u * (757 - 43) + 43) * sx, (v * (1027 - 43) + 43) * sy]; }
+    var rx = lay.rx * 714 * sx, ry = lay.ry * 984 * sy;
+    r.lido.itens.forEach(function (q, qi) {
+      var it = lay.itens[qi], m = a.respostas[q.numero], g = gab[String(q.numero)];
+      it.bolhas.forEach(function (b) {
+        var p = ponto(b.u, b.v), cor = null, larg = 2.2, cheia = false;
+        if (m === '' && (b.letra === q.candidata || b.letra === q.segunda)) { cor = '#f59e0b'; cheia = true; }
+        else if (b.letra === m) { cor = anul.indexOf(q.numero) >= 0 ? '#64748b' : (!g ? '#1d4f86' : (m === g ? '#16a34a' : '#dc2626')); cheia = true; }
+        else if (g && b.letra === g && m !== g) { cor = '#16a34a'; }
+        if (!cor) return;
+        ctx.beginPath(); ctx.ellipse(p[0], p[1], rx * 1.25, ry * 1.35, 0, 0, Math.PI * 2);
+        if (cheia) { ctx.fillStyle = cor + '55'; ctx.fill(); }
+        ctx.strokeStyle = cor; ctx.lineWidth = larg; ctx.stroke();
+      });
+      if (qi === estado.sel) {
+        var p0 = ponto(it.bolhas[0].u, it.bolhas[0].v), p1 = ponto(it.bolhas[it.bolhas.length - 1].u, it.bolhas[0].v);
+        ctx.strokeStyle = '#1d4f86'; ctx.lineWidth = 2; ctx.strokeRect(p0[0] - rx * 2.6, p0[1] - ry * 2, p1[0] - p0[0] + rx * 3.8, ry * 4);
+      }
+    });
+    var alvo = $('retCanvas'); alvo.width = cv.width; alvo.height = cv.height; alvo.getContext('2d').drawImage(cv, 0, 0);
+    var s = resumo();
+    $('pNota').textContent = c.avulso ? '–' : (String(s.nota).replace('.', ',') + (c.total_questoes ? '/' + c.total_questoes : ''));
+    $('pAc').textContent = c.avulso ? '–' : s.ac; $('pEr').textContent = c.avulso ? '–' : s.er; $('pBr').textContent = s.br;
+    var av = [];
+    if (s.duv.length) av.push(['duv', 'Confira ' + (s.duv.length === 1 ? 'a questão ' : 'as questões ') + s.duv.join(', ') + ' (marcação dupla, fraca ou rasurada). Toque nela e escolha a resposta (ou \u201cEm branco\u201d).']);
+    if (c.sem_nome && !a.versao) av.push(['duv', r.lido.numero == null ? 'Não consegui ler o Nº do aluno. Escolha o aluno na lista.' : 'Nº ' + r.lido.numero + ' não encontrado na turma. Escolha o aluno.']);
+    if (c.ja_corrigido) av.push(['info', 'Este aluno já tem nota salva (' + c.ja_corrigido.nota + ' em ' + c.ja_corrigido.data + '). Ao salvar, você confirma a troca.']);
+    if (c.discursivas && c.discursivas.length) av.push(['info', 'Discursivas (' + c.discursivas.join(', ') + ') ficam para corrigir no computador. A nota acima é só das objetivas.']);
+    if (c.avulso) av.push(['info', c.aviso || 'Cartão avulso.']);
+    if (anul.length) av.push(['info', 'Anuladas (ponto para todos): ' + anul.join(', ') + '.']);
+    $('rvAvisos').innerHTML = av.map(function (x) { return '<div class="aviso ' + x[0] + '">' + x[1] + '</div>'; }).join('');
+    var html = '';
+    r.lido.itens.forEach(function (q, qi) {
+      var m = a.respostas[q.numero], g = gab[String(q.numero)], cls = 'q';
+      if (anul.indexOf(q.numero) >= 0) cls += ' anulada';
+      if (m === '') cls += ' duvida'; else if (m === '-') cls += ' branco'; else if (g) cls += (m === g ? ' acerto' : ' erro');
+      if (a.ajustes.some(function (x) { return x.q === q.numero; })) cls += ' manual';
+      if (qi === estado.sel) cls += ' sel';
+      html += '<div class="' + cls + '" data-i="' + qi + '"><span class="n">' + String(q.numero).padStart(2, '0') + '</span><span class="m">' + (m === '' ? '?' : (m === '-' ? '–' : m)) + '</span><span class="g">' + (g ? 'gab. ' + g : '') + (anul.indexOf(q.numero) >= 0 ? ' · anulada' : '') + '</span></div>';
+    });
+    $('rvQs').innerHTML = html;
+    [].forEach.call($('rvQs').children, function (el) { el.onclick = function () { estado.sel = Number(el.dataset.i); desenhar(); }; });
+    var tk = $('teclas');
+    if (estado.sel >= 0) {
+      var q = r.lido.itens[estado.sel];
+      tk.innerHTML = '<span class="meta" style="align-self:center">Questão ' + q.numero + ':</span>' + q.letras.map(function (l) { return '<button class="btn sec" data-l="' + l + '">' + l + '</button>'; }).join('') + '<button class="btn sec" data-l="-">Em branco</button>';
+      [].forEach.call(tk.querySelectorAll('button'), function (b) { b.onclick = function () { marcar(b.dataset.l); }; });
+    } else tk.innerHTML = '';
+    var bloqueio = s.duv.length > 0 || (c.sem_nome && !a.versao) || c.avulso;
+    $('btSalvar').disabled = bloqueio;
+    $('btSalvar').textContent = c.avulso ? 'Cartão avulso (sem nota)' : (s.duv.length ? 'Resolva as dúvidas para salvar' : '✓ Salvar nota');
+  }
+
+  function marcar(l) {
+    var a = estado.atual; if (!a || estado.sel < 0) return;
+    var q = a.r.lido.itens[estado.sel];
+    if (l !== '-' && q.letras.indexOf(l) < 0) return;
+    var antes = a.respostas[q.numero];
+    if (antes !== l) a.ajustes.push({ q: q.numero, de: antes || '?', para: l, leitura: q.tipo, quando: new Date().toISOString() });
+    a.respostas[q.numero] = l;
+    // vai para a próxima dúvida
+    var prox = -1;
+    a.r.lido.itens.forEach(function (qq, i) { if (prox < 0 && i > estado.sel && a.respostas[qq.numero] === '') prox = i; });
+    estado.sel = prox >= 0 ? prox : estado.sel;
+    desenhar();
+  }
+
+  // ---------- salvar ----------
+  function registrarHist(reg) { estado.hist.unshift(reg); estado.hist = estado.hist.slice(0, 500); LS.set('hist', estado.hist); mostrarHist(); }
+  function enviar(reg, substituir) {
+    var corpo = { id: reg.id, versao: reg.versao, respostas: reg.respostas, ajustes: reg.ajustes, duvidas: reg.duvidas, dispositivo: NO_APP ? 'APK' : navigator.userAgent.slice(0, 60), substituir: !!substituir };
+    return api('/api/omr/salvar', { corpo: corpo, tempo: 8000 }).then(function (j) {
+      var res = (j.resultados || [])[0] || j;
+      if (res.ok) { reg.status = 'ok'; reg.nota = res.nota; reg.total = res.total; reg.msg = res.discursivas_pendentes && res.discursivas_pendentes.length ? 'discursivas pendentes' : ''; }
+      else if (res.duplicado) { reg.status = 'dup'; reg.msg = res.erro; }
+      else { reg.status = 'erro'; reg.msg = res.erro || j.erro || 'erro'; }
+      return reg;
+    }).catch(function () { reg.status = 'pend'; reg.msg = 'sem conexão — fica guardada'; return reg; });
+  }
+  function salvarAtual() {
+    var a = estado.atual; if (!a || $('btSalvar').disabled) return;
+    var c = a.r.cartao, s = resumo();
+    var nomeAluno = c.aluno;
+    if (c.sem_nome) { var op = $('selAluno').selectedOptions[0]; nomeAluno = op ? op.textContent.replace(/^\d+ — /, '').replace('  (já corrigido)', '') : ''; }
+    var reg = { quando: new Date().toLocaleString('pt-BR'), id: c.id, versao: a.versao, codigo: c.codigo, aluno: nomeAluno, turma: c.turma,
+                respostas: a.respostas, ajustes: a.ajustes, duvidas: a.r.lido.itens.filter(function (q) { return q.tipo !== 'unica' && q.tipo !== 'branco'; }).map(function (q) { return q.numero; }),
+                nota: s.nota, total: c.total_questoes, status: 'pend', gabarito: c.gabarito };
+    $('btSalvar').disabled = true;
+    var substituir = !!c.ja_corrigido || (c.sem_nome && (c.ja_corrigidos || []).indexOf(a.versao) >= 0);
+    var seguir = function (conf) {
+      if (!conf) { $('btSalvar').disabled = false; return; }
+      enviar(reg, true).then(function (r2) { registrarHist(r2); fecharRevisao(); avisoRapido(r2.status === 'ok' ? '✓ Nota salva: ' + r2.aluno + ' — ' + String(r2.nota).replace('.', ',') : (r2.status === 'pend' ? 'Guardada no aparelho. Envie depois em "Enviar pendentes".' : '⚠ ' + r2.msg)); proximaDaFila(); });
+    };
+    if (substituir) perguntar('Substituir nota?', (nomeAluno || 'Este aluno') + ' já tem nota salva. Deseja trocar pela nota desta leitura?', seguir);
+    else enviar(reg, false).then(function (r2) {
+      if (r2.status === 'dup') { perguntar('Substituir nota?', r2.msg, function (ok) { if (ok) seguir(true); else { $('btSalvar').disabled = false; } }); return; }
+      registrarHist(r2); fecharRevisao();
+      avisoRapido(r2.status === 'ok' ? '✓ Nota salva: ' + r2.aluno + ' — ' + String(r2.nota).replace('.', ',') : (r2.status === 'pend' ? 'Guardada no aparelho. Envie depois em "Enviar pendentes".' : '⚠ ' + r2.msg));
+      proximaDaFila();
+    });
+  }
+  function fecharRevisao() {
+    estado.atual = null; $('boxRevisao').classList.add('oculto'); $('cabLer').classList.remove('oculto');
+    if (camera.ativa) { $('camBox').classList.remove('oculto'); camera.retomar(); } else $('boxAcoes').classList.remove('oculto');
+  }
+  $('btSalvar').onclick = salvarAtual;
+  $('btDescartar').onclick = function () { fecharRevisao(); proximaDaFila(); };
+  $('btDeNovo').onclick = function () { fecharRevisao(); if (!camera.ativa) camera.abrir(); };
+
+  $('btEnviar').onclick = function () {
+    var pend = estado.hist.filter(function (h) { return h.status === 'pend' || h.status === 'erro'; });
+    if (!pend.length) { avisoRapido('Nada pendente.'); return; }
+    var i = 0;
+    (function prox() {
+      if (i >= pend.length) { LS.set('hist', estado.hist); mostrarHist(); avisoRapido('Envio concluído.'); return; }
+      enviar(pend[i++], true).then(prox);
+    })();
+  };
+  $('btLimpar').onclick = function () { estado.hist = estado.hist.filter(function (h) { return h.status !== 'ok'; }); LS.set('hist', estado.hist); mostrarHist(); };
+  $('btCsv').onclick = function () {
+    var linhas = [['Quando', 'Prova', 'Turma', 'Aluno', 'Nota', 'Total', 'Situação', 'Respostas']];
+    estado.hist.forEach(function (h) {
+      var resp = Object.keys(h.respostas || {}).sort(function (a, b) { return a - b; }).map(function (k) { return k + '-' + (h.respostas[k] || '?'); }).join(' ');
+      linhas.push([h.quando, h.codigo, h.turma, h.aluno, String(h.nota).replace('.', ','), h.total || '', ({ ok: 'salva no PC', pend: 'pendente', erro: 'erro', dup: 'duplicada' })[h.status] || h.status, resp]);
+    });
+    var csv = '\ufeff' + linhas.map(function (l) { return l.map(function (v) { v = String(v == null ? '' : v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(';'); }).join('\r\n');
+    var nome = 'leituras_' + new Date().toISOString().slice(0, 10) + '.csv';
+    if (NO_APP && window.AndroidLeitor.salvarArquivo) { window.AndroidLeitor.salvarArquivo(nome, csv); return; }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = nome; a.click();
+  };
+  function mostrarHist() {
+    var tb = $('tabHist').querySelector('tbody'), h = estado.hist;
+    $('histVazio').classList.toggle('oculto', h.length > 0); $('tabHist').classList.toggle('oculto', !h.length);
+    tb.innerHTML = h.slice(0, 200).map(function (x) {
+      var st = { ok: ['ok', 'salva'], pend: ['off', 'pendente'], erro: ['erro', 'erro'], dup: ['off', 'já tinha nota'] }[x.status] || ['off', x.status];
+      return '<tr><td>' + esc(x.quando) + '</td><td>' + esc(x.aluno || '—') + '</td><td>' + esc(x.codigo) + '</td><td><b>' + String(x.nota).replace('.', ',') + '</b>' + (x.total ? '/' + x.total : '') + '</td><td><span class="st ' + st[0] + '" title="' + esc(x.msg || '') + '">' + st[1] + '</span></td></tr>';
+    }).join('');
+    var np = h.filter(function (x) { return x.status === 'pend' || x.status === 'erro'; }).length;
+    $('btEnviar').textContent = '⇪ Enviar pendentes' + (np ? ' (' + np + ')' : '');
+    $('ctPend').textContent = np; $('ctPend').classList.toggle('oculto', !np);
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  // ---------- fotos ----------
+  $('btFotos').onclick = function () { $('inFotos').click(); };
+  $('inFotos').onchange = function () {
+    fila = [].slice.call(this.files || []); this.value = '';
+    proximaDaFila();
+  };
+  function proximaDaFila() {
+    if (estado.atual || !fila.length) return;
+    var f = fila.shift(), img = new Image();
+    img.onload = function () {
+      processar(img).then(function (r) {
+        URL.revokeObjectURL(img.src);
+        if (r.ok) abrirRevisao(r); else { avisoRapido('⚠ ' + (f.name || 'foto') + ': ' + r.erro); proximaDaFila(); }
+      });
+    };
+    img.onerror = function () { avisoRapido('Não consegui abrir ' + f.name); proximaDaFila(); };
+    img.src = URL.createObjectURL(f);
+  }
+
+  // ---------- câmera ao vivo ----------
+  var camera = {
+    ativa: false, stream: null, pausada: false, ultimo: null, estavel: 0, timer: null,
+    abrir: function () {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        avisoRapido('A câmera ao vivo precisa do app ou do endereço do próprio computador. Use "Ler fotos" — no celular ele abre a câmera.');
+        $('inFotos').setAttribute('capture', 'environment'); $('inFotos').click(); $('inFotos').removeAttribute('capture'); return;
+      }
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+        .then(function (s) {
+          camera.stream = s; camera.ativa = true; var v = $('video'); v.srcObject = s; v.play();
+          $('camBox').classList.remove('oculto'); $('boxAcoes').classList.add('oculto');
+          camera.pausada = false; camera.loop();
+        }).catch(function (e) { avisoRapido('Não foi possível abrir a câmera (' + e.name + '). Use "Ler fotos".'); });
+    },
+    fechar: function () {
+      camera.ativa = false; clearTimeout(camera.timer);
+      if (camera.stream) camera.stream.getTracks().forEach(function (t) { t.stop(); });
+      $('camBox').classList.add('oculto'); $('boxAcoes').classList.remove('oculto');
+    },
+    retomar: function () { camera.pausada = false; camera.estavel = 0; camera.loop(); },
+    loop: function () {
+      clearTimeout(camera.timer);
+      if (!camera.ativa || camera.pausada) return;
+      var v = $('video');
+      if (v.readyState < 2) { camera.timer = setTimeout(camera.loop, 200); return; }
+      var d = OMR.detectar(v, 900), ov = $('camOverlay'), r = ov.getBoundingClientRect();
+      ov.width = r.width; ov.height = r.height;
+      var ctx = ov.getContext('2d'); ctx.clearRect(0, 0, ov.width, ov.height);
+      var k = Math.min(r.width / v.videoWidth, r.height / v.videoHeight), ox = (r.width - v.videoWidth * k) / 2, oy = (r.height - v.videoHeight * k) / 2;
+      if (d.pontos) {
+        var e = d.cinza.escala;
+        ctx.strokeStyle = d.ok ? '#22c55e' : '#f59e0b'; ctx.lineWidth = 4; ctx.beginPath();
+        d.pontos.forEach(function (p, i) { var x = ox + p[0] / e * k, y = oy + p[1] / e * k; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.closePath(); ctx.stroke();
+      }
+      if (d.ok) {
+        var mesmo = camera.ultimo === d.id;
+        camera.ultimo = d.id; camera.estavel = mesmo ? camera.estavel + 1 : 1;
+        $('camStatus').textContent = 'Cartão ' + d.id + ' encontrado — segure firme…';
+        if (camera.estavel >= 2) {
+          camera.pausada = true; $('camStatus').textContent = 'Lendo…';
+          processar(v).then(function (res) {
+            if (res.ok) { if (navigator.vibrate) navigator.vibrate(60); abrirRevisao(res); $('camStatus').textContent = 'Revise e salve. A câmera volta sozinha.'; }
+            else { $('camStatus').textContent = '⚠ ' + res.erro; setTimeout(function () { camera.retomar(); }, 1800); }
+          });
+          return;
+        }
+      } else { camera.estavel = 0; $('camStatus').textContent = d.erro || 'Procurando o cartão…'; }
+      camera.timer = setTimeout(camera.loop, 140);
+    }
+  };
+  $('btCamera').onclick = function () { camera.abrir(); };
+  $('camFechar').onclick = function () { camera.fechar(); };
+
+  // ---------- teclado ----------
+  document.addEventListener('keydown', function (ev) {
+    if (!estado.atual || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    var k = ev.key.toUpperCase(), n = estado.atual.r.lido.itens.length;
+    var qSel = estado.sel >= 0 ? estado.atual.r.lido.itens[estado.sel] : null;
+    if (qSel && k.length === 1 && qSel.letras.indexOf(k) >= 0) { ev.preventDefault(); marcar(k); return; }   // V/F, S/N, A–E
+    if (k === 'ENTER' || k === 'S') { ev.preventDefault(); salvarAtual(); }
+    else if (k === 'ESCAPE') { ev.preventDefault(); fecharRevisao(); proximaDaFila(); }
+    else if (k === 'ARROWRIGHT' || k === 'ARROWDOWN') { estado.sel = Math.min(n - 1, estado.sel + 1); desenhar(); ev.preventDefault(); }
+    else if (k === 'ARROWLEFT' || k === 'ARROWUP') { estado.sel = Math.max(0, estado.sel - 1); desenhar(); ev.preventDefault(); }
+    else if (/^[A-J]$/.test(k) && estado.sel >= 0) marcar(k);
+    else if ((k === 'N' || k === '-' || k === 'BACKSPACE' || k === 'DELETE') && estado.sel >= 0) { ev.preventDefault(); marcar('-'); }
+  });
+
+  // ---------- avisos ----------
+  var toastT;
+  function avisoRapido(t) {
+    var el = $('toast');
+    if (!el) { el = document.createElement('div'); el.id = 'toast'; el.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0f2742;color:#fff;padding:12px 16px;border-radius:12px;font-weight:700;z-index:60;max-width:92vw;box-shadow:0 10px 30px #0005;text-align:center'; document.body.appendChild(el); }
+    el.textContent = t; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(function () { el.style.display = 'none'; }, 4200);
+  }
+  function perguntar(titulo, texto, cb) {
+    $('mdTitulo').textContent = titulo; $('mdTexto').textContent = texto; $('modal').classList.remove('oculto');
+    $('mdSim').onclick = function () { $('modal').classList.add('oculto'); cb(true); };
+    $('mdNao').onclick = function () { $('modal').classList.add('oculto'); cb(false); };
+  }
+  // ---------- navegação (menu lateral) ----------
+  var titulos = { ler: 'Ler cartões', historico: 'Leituras', conexao: 'Conexão com o computador', ajuda: 'Como usar' };
+  function irPara(v) {
+    [].forEach.call(document.querySelectorAll('[data-pagina]'), function (sec) { sec.classList.toggle('oculto', sec.dataset.pagina !== v); });
+    [].forEach.call(document.querySelectorAll('.nav-link[data-view]'), function (b) { b.classList.toggle('active', b.dataset.view === v); });
+    [].forEach.call(document.querySelectorAll('.abas-leitor [data-view]'), function (b) { b.classList.toggle('on', b.dataset.view === v); });
+    $('tituloTopo').textContent = titulos[v] || 'ELBS'; $('app').classList.remove('menu-aberto'); window.scrollTo(0, 0);
+  }
+  [].forEach.call(document.querySelectorAll('[data-view]'), function (b) { b.onclick = function () { irPara(b.dataset.view); }; });
+  $('menuToggle').onclick = function () { $('app').classList.toggle('menu-aberto'); };
+  $('overlayMenu').onclick = function () { $('app').classList.remove('menu-aberto'); };
+  window.LeitorTeste = { processar: processar, abrirRevisao: abrirRevisao, estado: estado, salvar: salvarAtual, marcar: marcar };
+
+  atualizarPacoteInfo(); mostrarHist(); verificar();
+  if (!MESMO_SERVIDOR && !estado.servidor && !estado.pacote) irPara('conexao');
+  setInterval(verificar, 30000);
+})();
+</script>
+</body>
+</html>

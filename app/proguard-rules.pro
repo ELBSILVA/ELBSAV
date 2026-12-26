@@ -1,0 +1,1 @@
+-keepclassmembers class br.elbs.leitor.MainActivity$Ponte { @android.webkit.JavascriptInterface <methods>; }
