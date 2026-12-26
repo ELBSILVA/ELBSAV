@@ -205,7 +205,8 @@
     }
     for (var t = 0; t < 24; t++) {
       var ang = t / 24 * Math.PI * 2, k = 1.25 + (t % 2) * 0.2;
-      var q = aplicar(Hm, u + Math.cos(ang) * ru * k, v + Math.sin(ang) * rv * k * 1.3);
+      var kv = (rv * 984 < ru * 714 * 0.85) ? 1.3 : 1.0;   // bolha oval (cartões antigos) x redonda
+      var q = aplicar(Hm, u + Math.cos(ang) * ru * k, v + Math.sin(ang) * rv * k * kv);
       anel.push(px(cinza, q[0], q[1]));
     }
     anel.sort(function (x, y) { return x - y; });
