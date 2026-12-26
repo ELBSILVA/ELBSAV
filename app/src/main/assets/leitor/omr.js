@@ -42,7 +42,8 @@
   }
 
   // ---------- binarização adaptativa (média local por imagem integral) ----------
-  function binarizar(im) {
+  function binarizar(im, fator) {
+    fator = fator || 0.72;
     var w = im.w, h = im.h, g = im.g, I = new Float64Array((w + 1) * (h + 1));
     for (var y = 0; y < h; y++) {
       var s = 0;
@@ -55,7 +56,7 @@
         var x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1);
         var soma = I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0];
         var media = soma / ((x1 - x0) * (y1 - y0));
-        b[y * w + x] = (g[y * w + x] < media * 0.72 && g[y * w + x] < 150) ? 1 : 0;
+        b[y * w + x] = (g[y * w + x] < media * fator && g[y * w + x] < 150) ? 1 : 0;
       }
     }
     return b;
@@ -133,8 +134,8 @@
   }
 
   // ---------- localizar o cartão ----------
-  function localizar(cinza) {
-    var im = reduzir(cinza, 720), b = binarizar(im), comps = componentes(b, im.w, im.h);
+  function localizar(cinza, fator) {
+    var im = reduzir(cinza, 720), b = binarizar(im, fator), comps = componentes(b, im.w, im.h);
     var minLado = Math.min(im.w, im.h);
     var cand = comps.filter(function (c) {
       return c.along < 1.38 && c.comp > 0.86 && c.comp < 1.12 && c.fill > 0.55 && c.bw >= minLado * 0.012 && c.bw < minLado * 0.2;
@@ -267,12 +268,17 @@
 
   // ---------- etapa 1: achar cartão e código (rápido; usado também no vídeo) ----------
   function detectar(fonte, maxLado) {
-    var cinza = paraCinza(fonte, maxLado || 1600);
-    var loc = localizar(cinza);
-    if (!loc.ok) return { ok: false, erro: loc.erro, cinza: cinza };
-    var o = orientarELerCodigo(cinza, loc.pontos);
-    if (!o) return { ok: false, erro: 'Achei o cartão, mas não consegui ler o código de leitura (faixa preta de cima). Evite reflexo e sombra.', cinza: cinza, pontos: loc.pontos };
-    return { ok: true, id: o.id, H: o.H, cinza: cinza, pontos: loc.pontos, conf: o.conf };
+    var cinza = paraCinza(fonte, maxLado || 1600), ultimo = null;
+    // 1ª tentativa normal; depois mais rígida (separa o quadrado preto de uma mesa escura encostada no cartão)
+    var fatores = [0.72, 0.5, 0.36];
+    for (var i = 0; i < fatores.length; i++) {
+      var loc = localizar(cinza, fatores[i]);
+      if (!loc.ok) { ultimo = ultimo || { ok: false, erro: loc.erro, cinza: cinza }; continue; }
+      var o = orientarELerCodigo(cinza, loc.pontos);
+      if (o) return { ok: true, id: o.id, H: o.H, cinza: cinza, pontos: loc.pontos, conf: o.conf };
+      ultimo = { ok: false, erro: 'Achei o cartão, mas não consegui ler o código de leitura (faixa preta de cima). Evite reflexo e sombra; deixe uma borda branca em volta do cartão.', cinza: cinza, pontos: loc.pontos };
+    }
+    return ultimo;
   }
 
   global.OMR = {
